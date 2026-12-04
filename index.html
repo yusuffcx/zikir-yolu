@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Zikir Yolu Ses Denemesi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;700&family=Amiri:wght@400;700&display=swap">
+<style>
+/* Tam ekran sahne; üstte zikir ve sayaç, altta tek panel (ayar, dinleme, sonuç). */
+:root {
+  --gece: #0d0c16;
+  --panel: #171624;
+  --cizgi: #34324a;
+  --yazi: #f3efe6;
+  --soluk: #b4afc2;
+  --cini: #3fc1b8;
+  --kor: #ff8a3d;
+  --ui: "Albert Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --hat: "Amiri", "Geeza Pro", "Traditional Arabic", serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--gece); color: var(--yazi); font: 400 16px/1.45 var(--ui); overflow: hidden; }
+[hidden] { display: none !important; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+.duzen {
+  position: relative; height: 100%; max-width: 460px; margin: 0 auto;
+  display: flex; flex-direction: column; justify-content: space-between;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: calc(18px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-bottom, 0px));
+  pointer-events: none;
+}
+.ust { text-align: center; text-shadow: 0 1px 12px rgb(8 7 16 / .75); }
+.hat { font: 700 42px/1.5 var(--hat); margin: 0; }
+.okunus { font-weight: 700; font-size: 18px; margin: 0; }
+.anlam { color: var(--yazi); opacity: .82; font-size: 15px; margin: 0; }
+.sayac { font-weight: 700; font-size: 52px; line-height: 1; margin: 14px 0 10px; font-variant-numeric: tabular-nums; }
+.sayac small { font-size: 18px; font-weight: 500; opacity: .75; }
+.cubuk { height: 4px; border-radius: 2px; background: rgb(255 255 255 / .2); max-width: 240px; margin: 0 auto; overflow: hidden; }
+.cubuk i { display: block; height: 100%; width: 0; background: var(--cini); transition: width .3s; }
+
+.panel {
+  pointer-events: auto; background: var(--panel); border: 1px solid var(--cizgi); border-radius: 18px;
+  padding: 16px; display: grid; gap: 14px; max-height: 58%; overflow-y: auto;
+}
+.panel p { margin: 0; }
+.not { color: var(--soluk); font-size: 13px; }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+legend { padding: 0; font-size: 14px; color: var(--soluk); margin-bottom: 6px; }
+.secim { display: flex; gap: 6px; }
+.secim label { flex: 1; min-width: 0; position: relative; }
+.secim input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.secim span {
+  display: grid; place-items: center; min-height: 42px; padding: 4px 8px; text-align: center; line-height: 1.2;
+  border: 1px solid var(--cizgi); border-radius: 10px; font-weight: 500; font-size: 15px;
+}
+.secim input:checked + span { background: #1d4547; border-color: var(--cini); }
+.secim input:focus-visible + span, button:focus-visible { outline: 3px solid var(--kor); outline-offset: 2px; }
+button {
+  font: 700 17px/1.2 var(--ui); min-height: 52px; padding: 10px 16px; border-radius: 12px; cursor: pointer;
+  border: 1px solid var(--cizgi); background: transparent; color: var(--yazi);
+}
+button.ana { background: var(--cini); border-color: var(--cini); color: #07201f; }
+.hata { border-left: 0; background: #43201a; border-radius: 10px; padding: 10px 12px; font-size: 15px; }
+.duyulan { min-height: 3em; font-size: 17px; overflow-wrap: anywhere; }
+.duyulan b { display: block; font-weight: 500; font-size: 14px; color: var(--soluk); }
+.seviye { height: 8px; border-radius: 4px; background: #2a283c; overflow: hidden; }
+.seviye i { display: block; height: 100%; width: 0; background: var(--kor); }
+.adim { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.adim div { display: flex; align-items: center; gap: 8px; }
+.adim button { width: 46px; min-height: 46px; padding: 0; font-size: 22px; }
+.adim output { min-width: 2.4em; text-align: center; font-weight: 700; font-size: 24px; font-variant-numeric: tabular-nums; }
+.hukum { font-size: 19px; font-weight: 700; }
+.ikili { display: flex; gap: 8px; }
+.ikili button { flex: 1; min-width: 0; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+th { text-align: left; font-weight: 500; color: var(--soluk); }
+th, td { padding: 5px 0; border-bottom: 1px solid var(--cizgi); }
+th:nth-child(n+3), td:nth-child(n+3) { text-align: right; }
+@media (max-height: 700px) {
+  .hat { font-size: 32px; } .sayac { font-size: 40px; margin-block: 6px; } .panel { gap: 10px; padding: 12px; }
+}
+</style>
+</head>
+<body>
+<canvas id="sahne" aria-hidden="true"></canvas>
+<main class="duzen">
+  <header class="ust" id="ust">
+    <p class="hat" lang="ar" dir="rtl">أَسْتَغْفِرُ اللّٰهَ</p>
+    <p class="okunus">Estağfirullah</p>
+    <p class="anlam">Allah'tan bağışlanma dilerim</p>
+    <p class="sayac"><span id="sayi" aria-live="polite">0</span> <small>/ <span id="hedefYazi">10</span></small></p>
+    <div class="cubuk"><i id="cubuk"></i></div>
+  </header>
+
+  <section class="panel" id="panelAyar">
+    <p class="hata" id="hata" role="alert" hidden></p>
+    <fieldset><legend>Kaç kere söyleyeceksin?</legend><div class="secim">
+      <label><input type="radio" name="hedef" id="h10" value="10" checked><span>10</span></label>
+      <label><input type="radio" name="hedef" id="h33" value="33"><span>33</span></label>
+      <label><input type="radio" name="hedef" id="h100" value="100"><span>100</span></label>
+    </div></fieldset>
+    <fieldset><legend>Nasıl söyleyeceksin?</legend><div class="secim">
+      <label><input type="radio" name="tarz" id="t1" value="Normal" checked><span>Normal</span></label>
+      <label><input type="radio" name="tarz" id="t2" value="Hızlı"><span>Hızlı</span></label>
+      <label><input type="radio" name="tarz" id="t3" value="Fısıltı"><span>Fısıltı</span></label>
+    </div></fieldset>
+    <fieldset><legend>Neyi sayayım?</legend><div class="secim">
+      <label><input type="radio" name="yontem" id="y1" value="kelime" checked><span>Yalnız estağfirullah</span></label>
+      <label><input type="radio" name="yontem" id="y2" value="ses"><span>Her ses</span></label>
+    </div></fieldset>
+    <button class="ana" id="basla" type="button">Mikrofonu aç ve başla</button>
+    <p class="not">Bu sayfa sesini kaydetmez. Kelimeyi tarayıcın yazıya çevirir ve bunun için sesi Google'a ya da Apple'a gönderebilir.</p>
+  </section>
+
+  <section class="panel" id="panelDinle" hidden>
+    <p class="duyulan"><b id="durum">Mikrofon açılıyor</b><span id="duyulan"></span></p>
+    <div class="seviye" id="seviyeKutu" hidden><i id="seviye"></i></div>
+    <button id="bitir" type="button">Bitirdim</button>
+  </section>
+
+  <section class="panel" id="panelSonuc" hidden>
+    <div class="adim"><span>Gerçekte kaç kere söyledin?</span>
+      <div><button id="eksi" type="button" aria-label="Azalt">−</button><output id="soylenen">10</output><button id="arti" type="button" aria-label="Artır">+</button></div>
+    </div>
+    <p class="hukum" id="hukum"></p>
+    <table><thead><tr><th>Söyleyiş</th><th>Sayılan</th><th>Sonuç</th><th>Süre</th></tr></thead><tbody id="gecmis"></tbody></table>
+    <div class="ikili">
+      <button id="kopyala" type="button">Sonuçları kopyala</button>
+      <button class="ana" id="tekrar" type="button">Bir daha dene</button>
+    </div>
+  </section>
+</main>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const azHareket = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ---------- Kelime sayma ---------- */
+function sadelestir(metin) {
+  return metin.toLocaleLowerCase("tr").normalize("NFD")
+    .replace(/[̀-ًͯ-ٰٟـ]/g, "")
+    .replace(/ı/g, "i").replace(/[أإآٱ]/g, "ا")
+    .replace(/[^a-zء-ي]/g, "");
+}
+const LATIN = /[eai]s+t+[aei]*[gkh]*[fv]+[aeiou]*r+[aeiou]*l+[aeiou]+h?/g;
+const ARAPCA = /ستغفرا?لل?ه/g;
+function zikirSay(metin) {
+  const s = sadelestir(metin);
+  return (s.match(LATIN) || []).length + (s.match(ARAPCA) || []).length;
+}
+
+/* ---------- Durum ---------- */
+const durum = { evre: "ayar", hedef: 10, tarz: "Normal", yontem: "kelime", sayi: 0, baslangic: 0, sonSayim: 0, yeniden: 0, duyulanlar: [] };
+let denemeler = [];
+try { denemeler = JSON.parse(localStorage.getItem("zikir-yolu-denemeler")) || []; } catch { denemeler = []; }
+
+function evreyeGec(evre) {
+  durum.evre = evre;
+  $("panelAyar").hidden = evre !== "ayar";
+  $("panelDinle").hidden = evre !== "dinle" && evre !== "bitiyor";
+  $("panelSonuc").hidden = evre !== "sonuc";
+  yerlesimOlc();
+}
+function sayiyiYaz() {
+  $("sayi").textContent = durum.sayi;
+  $("hedefYazi").textContent = durum.hedef;
+  $("cubuk").style.width = Math.min(100, 100 * durum.sayi / durum.hedef) + "%";
+}
+function ekle(adet) {
+  if (durum.evre !== "dinle" && durum.evre !== "bitiyor") return;
+  durum.sayi += adet;
+  durum.sonSayim = performance.now();
+  sayiyiYaz();
+  if (durum.sayi >= durum.hedef && durum.evre === "dinle") bitir(1600);
+}
+
+/* ---------- Yöntem 1: kelime tanıma ---------- */
+const Tanima = window.SpeechRecognition || window.webkitSpeechRecognition;
+const android = /Android/i.test(navigator.userAgent);
+let tanima = null, kisaOturum = 0;
+
+function tanimayiBaslat() {
+  const t = new Tanima();
+  tanima = t;
+  t.lang = "tr-TR"; t.continuous = true; t.interimResults = true; t.maxAlternatives = 3;
+  let verilen = 0;
+  const acilis = performance.now();
+  t.onstart = () => { $("durum").textContent = "Dinliyorum, söyleyebilirsin"; };
+  t.onresult = olay => {
+    let toplam = 0, sonMetin = "";
+    for (let i = 0; i < olay.results.length; i++) {
+      const r = olay.results[i];
+      const sonraki = olay.results[i + 1];
+      if (android && sonraki && sadelestir(sonraki[0].transcript).startsWith(sadelestir(r[0].transcript))) continue;
+      let enCok = 0;
+      for (let k = 0; k < r.length; k++) enCok = Math.max(enCok, zikirSay(r[k].transcript));
+      toplam += enCok;
+      sonMetin = r[0].transcript.trim() || sonMetin;
+      if (r.isFinal && i >= olay.resultIndex && r[0].transcript.trim()) durum.duyulanlar.push(r[0].transcript.trim());
+    }
+    if (durum.evre === "dinle") {
+      $("durum").textContent = "Duyduğum";
+      $("duyulan").textContent = sonMetin.length > 70 ? "…" + sonMetin.slice(-70) : sonMetin;
+    }
+    if (toplam > verilen) { const fark = toplam - verilen; verilen = toplam; ekle(fark); }
+  };
+  t.onerror = olay => {
+    const mesaj = {
+      "not-allowed": "Mikrofon izni verilmedi. Tarayıcı ayarından bu sayfaya mikrofon izni ver, sonra yeniden başla!",
+      "service-not-allowed": "Bu cihazda konuşma tanıma kapalı. iPhone'da Ayarlar > Genel > Klavye > Dikte'yi aç, sonra yeniden başla!",
+      "audio-capture": "Mikrofon bulunamadı. Mikrofonu tak ya da başka bir uygulama kullanıyorsa kapat!",
+      "network": "Konuşma tanıma internete ulaşamadı. Bağlantını kontrol et!",
+      "language-not-supported": "Bu tarayıcı Türkçe konuşma tanımayı desteklemiyor. \"Her ses\" seçeneğini dene!"
+    }[olay.error];
+    if (mesaj) hataVer(mesaj);
+  };
+  t.onend = () => {
+    if (durum.evre !== "dinle" || tanima !== t) return;
+    kisaOturum = performance.now() - acilis < 700 ? kisaOturum + 1 : 0;
+    if (kisaOturum > 5) return hataVer("Konuşma tanıma sürekli kapanıyor. Sayfayı yenile ya da \"Her ses\" seçeneğini dene!");
+    durum.yeniden++;
+    setTimeout(() => { if (durum.evre === "dinle" && tanima === t) tanimayiBaslat(); }, 80);
+  };
+  try { t.start(); } catch { hataVer("Konuşma tanıma başlatılamadı. Sayfayı yenileyip yeniden dene!"); }
+}
+
+/* ---------- Yöntem 2: her ses ---------- */
+let akis = null, sesBaglami = null, sesSayaci = 0;
+const SES_EN_AZ_MS = 250, SES_ARA_MS = 170;
+
+async function sesiBaslat() {
+  try {
+    const Baglam = window.AudioContext || window.webkitAudioContext;
+    sesBaglami = new Baglam();
+    akis = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } });
+    await sesBaglami.resume();
+  } catch {
+    return hataVer("Mikrofon açılamadı. Tarayıcı ayarından bu sayfaya mikrofon izni ver, sonra yeniden başla!");
+  }
+  if (durum.evre !== "dinle") return sesiKapat();
+  const olcer = sesBaglami.createAnalyser();
+  olcer.fftSize = 1024;
+  sesBaglami.createMediaStreamSource(akis).connect(olcer);
+  const veri = new Float32Array(olcer.fftSize);
+  let zemin = 0.004, sesliMs = 0, sessizMs = 999, sayildi = false, once = performance.now();
+  $("durum").textContent = "Dinliyorum, her söyleyişten sonra kısa bir ara ver";
+  $("seviyeKutu").hidden = false;
+  sesSayaci = setInterval(() => {
+    const simdi = performance.now(), gecen = Math.min(60, simdi - once); once = simdi;
+    olcer.getFloatTimeDomainData(veri);
+    let kare = 0;
+    for (const v of veri) kare += v * v;
+    const guc = Math.sqrt(kare / veri.length);
+    const esik = Math.max(0.008, zemin * 3);
+    if (guc > esik) { sesliMs += gecen; sessizMs = 0; }
+    else {
+      sessizMs += gecen;
+      zemin += (guc - zemin) * 0.02;
+      if (sessizMs > SES_ARA_MS) { sesliMs = 0; sayildi = false; }
+    }
+    if (!sayildi && sesliMs >= SES_EN_AZ_MS) { sayildi = true; ekle(1); }
+    $("seviye").style.width = Math.min(100, guc / (esik * 4) * 100) + "%";
+  }, 20);
+}
+function sesiKapat() {
+  clearInterval(sesSayaci);
+  akis?.getTracks().forEach(iz => iz.stop());
+  if (sesBaglami && sesBaglami.state !== "closed") sesBaglami.close();
+  akis = sesBaglami = null;
+  $("seviyeKutu").hidden = true;
+}
+
+/* ---------- Akış ---------- */
+function dinlemeyiKapat() {
+  const t = tanima; tanima = null;
+  try { t?.stop(); } catch { /* zaten kapalı */ }
+  sesiKapat();
+}
+function hataVer(mesaj) {
+  evreyeGec("ayar");
+  dinlemeyiKapat();
+  $("hata").textContent = mesaj;
+  $("hata").hidden = false;
+  yerlesimOlc();
+}
+const secili = ad => document.querySelector(`input[name="${ad}"]:checked`).value;
+
+function basla() {
+  $("hata").hidden = true;
+  Object.assign(durum, { hedef: +secili("hedef"), tarz: secili("tarz"), yontem: secili("yontem"), sayi: 0, yeniden: 0, duyulanlar: [], baslangic: performance.now(), sonSayim: 0 });
+  if (durum.yontem === "kelime" && !Tanima) return hataVer("Bu tarayıcı kelime tanımayı desteklemiyor. Chrome ya da Safari ile aç, ya da \"Her ses\" seçeneğini dene!");
+  kisaOturum = 0;
+  sahneyiSifirla();
+  sayiyiYaz();
+  $("duyulan").textContent = "";
+  $("durum").textContent = "Mikrofon açılıyor";
+  evreyeGec("dinle");
+  durum.yontem === "kelime" ? tanimayiBaslat() : sesiBaslat();
+}
+function bitir(bekle) {
+  if (durum.evre !== "dinle") return;
+  const sure = ((durum.sonSayim || performance.now()) - durum.baslangic) / 1000;
+  evreyeGec("bitiyor");
+  $("durum").textContent = durum.sayi >= durum.hedef ? "Yolun sonuna vardın" : "Son söylediklerini sayıyorum";
+  dinlemeyiKapat();
+  setTimeout(() => {
+    denemeler.push({ tarz: durum.tarz, yontem: durum.yontem, soylenen: durum.hedef, sayilan: durum.sayi, sure: Math.round(sure), yeniden: durum.yeniden, duyulan: durum.duyulanlar.join(" | ").slice(-400) });
+    denemeler = denemeler.slice(-12);
+    sonucuYaz();
+    evreyeGec("sonuc");
+  }, bekle);
+}
+function sonucuYaz() {
+  const d = denemeler[denemeler.length - 1];
+  const fark = d.soylenen - d.sayilan;
+  $("soylenen").textContent = d.soylenen;
+  $("hukum").textContent = fark === 0 ? `${d.soylenen} söyledin, hepsini saydım.`
+    : fark > 0 ? `${d.soylenen} söyledin, ${d.sayilan} saydım. ${fark} tanesini kaçırdım.`
+    : `${d.soylenen} söyledin, ${d.sayilan} saydım. ${-fark} tane fazla saydım.`;
+  $("gecmis").replaceChildren(...denemeler.slice(-4).reverse().map(x => {
+    const satir = document.createElement("tr");
+    for (const hucre of [x.tarz, x.yontem === "kelime" ? "Kelime" : "Her ses", `${x.sayilan} / ${x.soylenen}`, `${x.sure} sn`]) {
+      const td = document.createElement("td"); td.textContent = hucre; satir.append(td);
+    }
+    return satir;
+  }));
+  try { localStorage.setItem("zikir-yolu-denemeler", JSON.stringify(denemeler)); } catch { /* saklanamazsa yalnız bu oturumda durur */ }
+}
+function soyleneniDegistir(adet) {
+  const d = denemeler[denemeler.length - 1];
+  d.soylenen = Math.max(0, d.soylenen + adet);
+  sonucuYaz();
+}
+async function kopyala() {
+  const metin = denemeler.map(d => `${d.tarz}, ${d.yontem === "kelime" ? "kelime" : "her ses"}: ${d.soylenen} söylendi, ${d.sayilan} sayıldı, ${d.sure} sn, ${d.yeniden} yeniden başlama${d.duyulan ? ", duyulan: " + d.duyulan : ""}`).join("\n") + "\n" + navigator.userAgent;
+  try { await navigator.clipboard.writeText(metin); $("kopyala").textContent = "Kopyalandı"; }
+  catch { $("kopyala").textContent = "Kopyalanamadı"; }
+  setTimeout(() => { $("kopyala").textContent = "Sonuçları kopyala"; }, 1800);
+}
+$("basla").onclick = basla;
+$("bitir").onclick = () => bitir(1200);
+$("eksi").onclick = () => soyleneniDegistir(-1);
+$("arti").onclick = () => soyleneniDegistir(1);
+$("kopyala").onclick = kopyala;
+$("tekrar").onclick = () => { durum.sayi = 0; sahneyiSifirla(); sayiyiYaz(); evreyeGec("ayar"); };
+document.querySelectorAll('input[name="hedef"]').forEach(g => { g.onchange = () => { durum.hedef = +g.value; sayiyiYaz(); }; });
+document.addEventListener("visibilitychange", () => { if (document.hidden && durum.evre === "dinle") bitir(300); });
+
+/* ---------- Sahne ---------- */
+const tuval = $("sahne"), c = tuval.getContext("2d");
+const ADIM = 2.05, GOZ_Y = 1.75, GERI = 4.7, ZEMIN_Y = -0.45;
+let G = 0, Y = 0, odak = 0, ufuk = 0, ufukHedef = 0, F = 500;
+const yol = { tas: 0, t: 1, olgun: 0, x: 0, z: 0 };
+
+const karisim = (a, b, t) => a + (b - a) * t;
+const sinirla = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const yumusak = (a, b, v) => { const t = sinirla((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+const rastgele = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
+const renk = (a, b, t, alfa = 1) => `rgba(${a.map((v, i) => Math.round(karisim(v, b[i], t))).join(",")},${alfa})`;
+const tasX = n => n === 0 ? 0 : Math.sin(n * 1.9) * 0.6;
+
+function sahneyiSifirla() { Object.assign(yol, { tas: 0, t: 1, olgun: 0 }); }
+function yerlesimOlc() {
+  const panel = document.querySelector(".panel:not([hidden])");
+  const panelUst = panel ? panel.getBoundingClientRect().top : Y;
+  const ustAlt = $("ust").getBoundingClientRect().bottom;
+  odak = Math.min(Y * 0.7, Math.max(ustAlt + 70, panelUst - 70));
+  ufukHedef = odak - GOZ_Y * F / GERI;
+}
+function boyutla() {
+  const oran = Math.min(2, devicePixelRatio || 1);
+  G = innerWidth; Y = innerHeight;
+  tuval.width = G * oran; tuval.height = Y * oran;
+  c.setTransform(oran, 0, 0, oran, 0, 0);
+  F = Math.min(Y * 0.6, 620);
+  yerlesimOlc();
+  ufuk = ufukHedef;
+}
+let kamX = 0, kamZ = 0;
+function izdusum(x, y, z) {
+  const dz = z - kamZ;
+  if (dz < 0.35) return null;
+  const o = F / dz;
+  return [G / 2 + (x - kamX) * o, ufuk + (GOZ_Y - y) * o, o, dz];
+}
+const sis = dz => sinirla(1 - (dz - 5) / 17);
+
+function gokVeZemin(p, an) {
+  const gok = c.createLinearGradient(0, 0, 0, ufuk);
+  gok.addColorStop(0, renk([11, 10, 20], [31, 48, 82], p));
+  gok.addColorStop(0.6, renk([20, 14, 26], [84, 88, 124], p));
+  gok.addColorStop(1, renk([74, 28, 20], [214, 152, 112], p));
+  c.fillStyle = gok; c.fillRect(0, 0, G, ufuk + 1);
+  const yildiz = 1 - yumusak(0.2, 0.8, p);
+  if (yildiz > 0) for (let i = 0; i < 60; i++) {
+    c.fillStyle = `rgba(240,235,255,${yildiz * (0.2 + 0.5 * rastgele(i, 3)) * (0.75 + 0.25 * Math.sin(an / 900 + i))})`;
+    c.fillRect(rastgele(i, 1) * G, rastgele(i, 2) * ufuk * 0.85, 1.5, 1.5);
+  }
+  const yer = c.createLinearGradient(0, ufuk, 0, Y);
+  yer.addColorStop(0, renk([82, 30, 18], [104, 128, 92], p));
+  yer.addColorStop(0.25, renk([40, 16, 14], [56, 92, 62], p));
+  yer.addColorStop(1, renk([18, 10, 14], [26, 56, 42], p));
+  c.fillStyle = yer; c.fillRect(0, ufuk, G, Y - ufuk);
+}
+function catlaklar(p, an) {
+  const kor = 1 - yumusak(0.05, 0.92, p);
+  if (kor <= 0.01) return;
+  const H = 1.35, bas = Math.floor(kamZ / H), nokta = (i, j) => [(i + (rastgele(i, j) - 0.5) * 0.85) * H, (j + (rastgele(j, i + 9) - 0.5) * 0.85) * H];
+  const yari = Math.min(14, Math.ceil(G / F * 7) + 4);
+  c.lineCap = "round";
+  for (let j = bas + 15; j >= bas; j--) for (let i = -yari; i <= yari; i++) {
+    const a = nokta(i, j), pa = izdusum(a[0], ZEMIN_Y, a[1]);
+    if (!pa) continue;
+    for (const [di, dj] of [[1, 0], [0, 1]]) {
+      const b = nokta(i + di, j + dj), pb = izdusum(b[0], ZEMIN_Y, b[1]);
+      if (!pb) continue;
+      const nabiz = 0.65 + 0.35 * Math.sin(an / 700 + rastgele(i + di * 5, j) * 9);
+      const guc = kor * nabiz * sis(pa[3]);
+      if (guc < 0.02) continue;
+      c.beginPath(); c.moveTo(pa[0], pa[1]); c.lineTo(pb[0], pb[1]);
+      c.strokeStyle = `rgba(226,70,22,${guc * 0.4})`; c.lineWidth = Math.max(1, pa[2] * 0.11); c.stroke();
+      c.strokeStyle = `rgba(255,176,84,${guc * 0.9})`; c.lineWidth = Math.max(0.6, pa[2] * 0.026); c.stroke();
+    }
+  }
+}
+function yesillik(j, p) {
+  for (let k = 0; k < 9; k++) {
+    const r = rastgele(j, k + 20);
+    const boy = yumusak(0.25 + r * 0.45, 0.55 + r * 0.45, p);
+    if (boy <= 0) continue;
+    const n = izdusum((rastgele(j, k + 40) - 0.5) * 11, ZEMIN_Y, j + rastgele(j, k + 60));
+    if (!n || n[3] < 1.5) continue;
+    const s = n[2] * 0.2 * boy, alfa = sis(n[3]);
+    c.strokeStyle = `rgba(116,168,98,${alfa})`; c.lineWidth = Math.max(0.8, n[2] * 0.018);
+    c.beginPath();
+    for (const e of [-0.5, 0, 0.5]) { c.moveTo(n[0], n[1]); c.quadraticCurveTo(n[0] + e * s * 0.3, n[1] - s * 0.6, n[0] + e * s, n[1] - s); }
+    c.stroke();
+    if (k % 3 === 0 && boy > 0.7) {
+      c.fillStyle = k % 2 ? `rgba(246,214,222,${alfa})` : `rgba(250,236,180,${alfa})`;
+      c.beginPath(); c.arc(n[0], n[1] - s, Math.max(1, n[2] * 0.028), 0, 7); c.fill();
+    }
+  }
+}
+function servi(j, p) {
+  for (const yan of [-1, 1]) {
+    const r = rastgele(j, yan + 70);
+    if (r < 0.35) continue;
+    const boy = yumusak(0.15 + r * 0.4, 0.5 + r * 0.5, p);
+    if (boy <= 0) continue;
+    const n = izdusum(yan * (2.7 + rastgele(j, yan + 80) * 3.2), ZEMIN_Y, j + 0.5);
+    if (!n || n[3] < 2.6) continue;
+    const h = n[2] * (1.7 + r * 1.3) * boy, w = h * 0.15, alfa = sis(n[3]);
+    c.fillStyle = `rgba(28,66,54,${alfa})`;
+    c.beginPath(); c.moveTo(n[0], n[1] - h);
+    c.bezierCurveTo(n[0] + w * 0.5, n[1] - h * 0.8, n[0] + w * 1.5, n[1] - h * 0.2, n[0], n[1]);
+    c.bezierCurveTo(n[0] - w * 1.5, n[1] - h * 0.2, n[0] - w * 0.5, n[1] - h * 0.8, n[0], n[1] - h);
+    c.fill();
+  }
+}
+function yildizNoktalari(x, z, r, y) {
+  const liste = [];
+  for (let i = 0; i < 16; i++) {
+    const a = i * Math.PI / 8, rr = i % 2 ? r * 0.765 : r;
+    const n = izdusum(x + Math.cos(a) * rr, y, z + Math.sin(a) * rr);
+    if (!n) return null;
+    liste.push(n);
+  }
+  return liste;
+}
+function cokgen(liste) { c.beginPath(); liste.forEach((n, i) => i ? c.lineTo(n[0], n[1]) : c.moveTo(n[0], n[1])); c.closePath(); }
+function tasCiz(n, p) {
+  const son = n === durum.hedef, r = son ? 1.45 : 0.82, z = n * ADIM + (son ? 0.6 : 0), x = son ? 0 : tasX(n);
+  const ust = yildizNoktalari(x, z, r, 0), alt = yildizNoktalari(x, z, r * 0.9, ZEMIN_Y);
+  if (!ust || !alt) return;
+  const alfa = sis(ust[4][3]);
+  if (alfa <= 0) return;
+  c.globalAlpha = alfa;
+  for (let i = 0; i < 16; i++) {
+    const k = (i + 1) % 16;
+    cokgen([ust[i], ust[k], alt[k], alt[i]]);
+    c.fillStyle = renk([70, 34, 32], [62, 66, 78], p); c.fill();
+  }
+  cokgen(ust); c.fillStyle = renk([74, 70, 88], [150, 148, 152], p); c.fill();
+  c.strokeStyle = renk([128, 112, 124], [206, 200, 196], p); c.lineWidth = Math.max(0.7, ust[4][2] * 0.014); c.stroke();
+  const basildi = n < yol.tas || (n === yol.tas && yol.t >= 1);
+  const ic = yildizNoktalari(x, z, r * 0.66, 0);
+  if (ic) {
+    cokgen(ic);
+    if (basildi) { c.fillStyle = "#1f8f8b"; c.fill(); c.strokeStyle = "#8ff0e4"; }
+    else c.strokeStyle = renk([104, 96, 116], [176, 172, 174], p);
+    c.lineWidth = Math.max(0.7, ust[4][2] * 0.02); c.stroke();
+  }
+  c.globalAlpha = 1;
+}
+function isikCiz(x, y, z, an) {
+  const n = izdusum(x, y, z), golge = izdusum(x, 0, z);
+  if (!n) return;
+  const R = n[2] * 0.95 * (1 + 0.04 * Math.sin(an / 260));
+  c.globalCompositeOperation = "lighter";
+  c.save(); c.translate(golge[0], golge[1]); c.scale(1, 0.32);
+  let g = c.createRadialGradient(0, 0, 0, 0, 0, R * 0.8);
+  g.addColorStop(0, "rgba(255,226,160,.5)"); g.addColorStop(1, "rgba(255,226,160,0)");
+  c.fillStyle = g; c.fillRect(-R, -R, 2 * R, 2 * R); c.restore();
+  g = c.createRadialGradient(n[0], n[1], 0, n[0], n[1], R);
+  g.addColorStop(0, "rgba(255,244,214,1)"); g.addColorStop(0.13, "rgba(255,232,176,.95)");
+  g.addColorStop(0.22, "rgba(255,206,120,.35)"); g.addColorStop(1, "rgba(255,190,100,0)");
+  c.fillStyle = g; c.fillRect(n[0] - R, n[1] - R, 2 * R, 2 * R);
+  c.globalCompositeOperation = "source-over";
+}
+function kivilcimlar(p, an) {
+  const kor = 1 - yumusak(0, 0.75, p);
+  if (azHareket || kor <= 0) return;
+  for (let i = 0; i < 34; i++) {
+    const o = (an / (5200 + 3000 * rastgele(i, 5)) + rastgele(i, 6)) % 1;
+    c.fillStyle = `rgba(255,${130 + Math.round(70 * rastgele(i, 7))},70,${kor * (1 - o) * 0.85})`;
+    const b = 1 + 1.8 * rastgele(i, 8);
+    c.fillRect(rastgele(i, 9) * G + Math.sin(o * 7 + i) * 16, Y - o * (Y - ufuk * 0.5), b, b);
+  }
+}
+let onceki = 0;
+function kare(an) {
+  const dt = Math.min(50, an - onceki); onceki = an;
+  const bekleyen = Math.min(durum.sayi, durum.hedef) - yol.tas;
+  if (yol.t < 1) yol.t = Math.min(1, yol.t + dt / Math.max(150, 520 / (1 + Math.max(0, bekleyen) * 0.7)));
+  else if (bekleyen > 0) { yol.tas++; yol.t = 0; }
+  const e = yol.t * yol.t * (3 - 2 * yol.t), n = yol.tas, o = Math.max(0, n - 1);
+  const hx = n === durum.hedef ? 0 : tasX(n), hz = n * ADIM + (n === durum.hedef ? 0.6 : 0);
+  yol.x = karisim(tasX(o), hx, e); yol.z = karisim(o * ADIM, hz, e);
+  if (n === 0) { yol.x = 0; yol.z = 0; }
+  const yukari = yol.t < 1 ? Math.sin(Math.PI * yol.t) * (azHareket ? 0.2 : 0.85) : 0;
+  yol.olgun += ((n - 1 + e) / durum.hedef - yol.olgun) * Math.min(1, dt / 350);
+  const p = sinirla(yol.olgun);
+  kamX = yol.x * 0.55; kamZ = yol.z - GERI;
+  ufuk += (ufukHedef - ufuk) * Math.min(1, dt / 220);
+
+  gokVeZemin(p, an);
+  catlaklar(p, an);
+  for (let j = Math.floor(kamZ) + 22; j >= Math.floor(kamZ); j--) { servi(j, p); yesillik(j, p); }
+  for (let i = Math.min(durum.hedef, n + 10); i >= Math.max(0, n - 2); i--) tasCiz(i, p);
+  isikCiz(yol.x, 0.42 + yukari, yol.z, an);
+  kivilcimlar(p, an);
+  requestAnimationFrame(kare);
+}
+addEventListener("resize", boyutla);
+boyutla();
+sayiyiYaz();
+document.fonts?.ready.then(yerlesimOlc);
+requestAnimationFrame(kare);
+</script>
+</body>
+</html>
